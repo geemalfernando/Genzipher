@@ -58,7 +58,8 @@ import {
 } from "./lib/mailer.js";
 
 const PORT = Number(process.env.PORT || 3000);
-const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
+const DEFAULT_JWT_SECRET = "dev-secret-change-me";
+const JWT_SECRET = process.env.JWT_SECRET || DEFAULT_JWT_SECRET;
 const DEMO_MFA_CODE = process.env.DEMO_MFA_CODE || "123456";
 // Signup gate for pharmacy staff (NOT MFA). Defaults to DEMO_MFA_CODE for backward compatibility.
 const PHARMACIST_REGISTRATION_CODE = process.env.PHARMACIST_REGISTRATION_CODE || DEMO_MFA_CODE;
@@ -644,15 +645,20 @@ async function issueLoginOtp({ user }) {
 }
 
 async function buildApp() {
+  const isProdEnv =
+    String(process.env.NODE_ENV || "").toLowerCase() === "production" ||
+    String(process.env.VERCEL || "").toLowerCase() === "1";
+
+  // The default secret is public on GitHub. With it, anyone can sign a login token for any account.
+  if (isProdEnv && JWT_SECRET === DEFAULT_JWT_SECRET) {
+    throw new Error("Set JWT_SECRET before running in production (for example: openssl rand -hex 32).");
+  }
+
   await connectMongo();
   await ensureIndexes();
 
   const app = express();
   app.disable("x-powered-by");
-
-  const isProdEnv =
-    String(process.env.NODE_ENV || "").toLowerCase() === "production" ||
-    String(process.env.VERCEL || "").toLowerCase() === "1";
 
   const allowedOriginsFromEnv = CORS_ORIGIN.split(",").map(normalizeOrigin).filter(Boolean);
   const defaultDevOrigins = [
